@@ -157,6 +157,8 @@ test("search by name and day, then delete", async ({ page }) => {
   await page.locator(".row").click();
   await page.getByRole("button", { name: "नोंद काढून टाका" }).click();
   await page.getByRole("button", { name: "हो, काढा" }).click();
+  // The form closes itself once the row is gone; leaving sooner can cancel the delete.
+  await expect(page).toHaveURL(/shodh/);
   await page.goto("/");
   await expect(page.locator(".crop")).toContainText("₹600");
 });
