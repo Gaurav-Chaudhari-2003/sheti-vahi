@@ -5,7 +5,7 @@ import { useState, type ChangeEvent } from "react";
 import { AutoBackup } from "@/components/auto-backup";
 import { cropTitle } from "@/components/rows";
 import { Cover, TabBar } from "@/components/shell";
-import { hasCloud } from "@/lib/auto-backup";
+import { hasDrive } from "@/lib/auto-backup";
 import { makeBackup, readBackup, toCsv } from "@/lib/backup";
 import { formatDay, toDay, today } from "@/lib/dates";
 import { db, lastBackup, markBackedUp, readAll, restore } from "@/lib/db";
@@ -70,11 +70,11 @@ export default function BackupPage() {
       <Cover title="बॅकअप" sub={data ? (data.at ? `शेवटचा बॅकअप ${formatDay(toDay(new Date(data.at)))}` : "अजून बॅकअप घेतलेला नाही") : undefined} />
       <main className="pad">
         <p role="status" className={message ? "note" : undefined}>{message}</p>
-        {hasCloud && <AutoBackup />}
+        {hasDrive && <AutoBackup />}
         <section className="box">
-          <h2>{hasCloud ? "बॅकअपची फाइल" : "बॅकअप घ्या"}</h2>
-          <p>{hasCloud ? "हवं असेल तर स्वतःजवळ एक फाइल पण ठेवा." : "तुमची वही फक्त या फोनवर आहे. फोन हरवला किंवा बदलला तर ही फाइल लागेल."}</p>
-          <button type="button" className={hasCloud ? "btn line" : "btn"} onClick={share}>WhatsApp किंवा Drive वर पाठवा</button>
+          <h2>{hasDrive ? "बॅकअपची फाइल" : "बॅकअप घ्या"}</h2>
+          <p>{hasDrive ? "हवं असेल तर स्वतःजवळ एक फाइल पण ठेवा." : "तुमची वही फक्त या फोनवर आहे. फोन हरवला किंवा बदलला तर ही फाइल लागेल."}</p>
+          <button type="button" className={hasDrive ? "btn line" : "btn"} onClick={share}>WhatsApp किंवा Drive वर पाठवा</button>
           <button type="button" className="btn line" onClick={save}>फोनमध्ये सेव्ह करा</button>
         </section>
         <section className="box">

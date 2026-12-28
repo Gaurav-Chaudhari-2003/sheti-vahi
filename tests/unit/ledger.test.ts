@@ -95,8 +95,12 @@ describe("search", () => {
 });
 
 describe("backup", () => {
-  const data = { crops: [crop], entries: [entry()], sales: [sale()] };
+  const data = { crops: [crop], entries: [entry()], sales: [sale()], deleted: [{ id: "e9", table: "entries" as const, updatedAt: 3 }] };
   it("survives a round trip", () => expect(readBackup(JSON.stringify(makeBackup(data)))).toEqual(data));
+  it("reads files made before deletes were recorded", () => {
+    const old = { ...makeBackup(data), deleted: undefined };
+    expect(readBackup(JSON.stringify(old))).toEqual({ ...data, deleted: [] });
+  });
   it("refuses other files and damaged rows", () => {
     expect(readBackup("hello")).toBeNull();
     expect(readBackup("{}")).toBeNull();

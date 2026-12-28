@@ -3,15 +3,18 @@ import { entryTotal, newestFirst } from "./ledger";
 import type { Crop, Entry, ExtraBox, Sale } from "./types";
 
 export type Data = { crops: Crop[]; entries: Entry[]; sales: Sale[] };
-export type Backup = Data & { app: "sheti-vahi"; version: 1; savedAt: string };
+/** A deleted row: what it was and when. */
+export type Gone = { id: string; table: keyof Data; updatedAt: number };
+export type Snapshot = Data & { deleted: Gone[] };
+export type Backup = Snapshot & { app: "sheti-vahi"; version: 1; savedAt: string };
 
-export function makeBackup(data: Data, now = new Date()): Backup {
+export function makeBackup(data: Snapshot, now = new Date()): Backup {
   return { app: "sheti-vahi", version: 1, savedAt: now.toISOString(), ...data };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-/** Ids also name documents in the cloud, so only plain ones are accepted. */
+/** Ids are random UUIDs, so anything stranger did not come from this app. */
 const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{1,64}$/.test(v);
 const positive = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 
@@ -58,15 +61,14 @@ function readSale(o: unknown): Sale | null {
   };
 }
 
-const readers = { crops: readCrop, entries: readEntry, sales: readSale };
-
-/** Checks one row that came from outside this phone. Null when it is damaged. */
-export function readRow(table: keyof Data, row: unknown): Crop | Entry | Sale | null {
-  return readers[table](row);
+function readGone(o: unknown): Gone | null {
+  if (!isObject(o) || !isId(o.id) || typeof o.updatedAt !== "number") return null;
+  if (o.table !== "crops" && o.table !== "entries" && o.table !== "sales") return null;
+  return { id: o.id, table: o.table, updatedAt: o.updatedAt };
 }
 
 /** Reads a backup file. Null when it is not ours or any row is damaged: never a partial read. */
-export function readBackup(text: string): Data | null {
+export function readBackup(text: string): Snapshot | null {
   let raw: unknown;
   try {
     raw = JSON.parse(text.replace(/^\uFEFF/, ""));
@@ -78,8 +80,10 @@ export function readBackup(text: string): Data | null {
   const crops = raw.crops.map(readCrop);
   const entries = raw.entries.map(readEntry);
   const sales = raw.sales.map(readSale);
-  if (crops.includes(null) || entries.includes(null) || sales.includes(null)) return null;
-  return { crops, entries, sales } as Data;
+  // Files made before deletes were recorded do not have this list.
+  const deleted = Array.isArray(raw.deleted) ? raw.deleted.map(readGone) : [];
+  if ([crops, entries, sales, deleted].some((list) => list.includes(null as never))) return null;
+  return { crops, entries, sales, deleted } as Snapshot;
 }
 
 /** Rows from the backup that are missing here, or newer than the copy here. */

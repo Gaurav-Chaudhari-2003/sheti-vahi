@@ -2,9 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 // Tests the built app (run `npm run build` first), in the Chrome already on this machine.
 export default defineConfig({
-  // CLOUD=1 runs against the Firebase emulators; see "npm run test:cloud".
-  testDir: process.env.CLOUD ? "tests/cloud" : "tests/e2e",
-  testMatch: "**/*.spec.ts",
+  testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",

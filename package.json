@@ -10,12 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:cloud": "CLOUD=1 npx --yes firebase-tools@16.0.1 emulators:exec --project demo-sheti-vahi --only auth,firestore 'vitest run && playwright test'"
+    "build:test": "NEXT_PUBLIC_GOOGLE_CLIENT_ID=test-client npm run build"
   },
   "dependencies": {
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
-    "firebase": "^13.5.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

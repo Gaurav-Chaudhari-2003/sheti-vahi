@@ -3,11 +3,11 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { useBackup, useBackupLine } from "@/components/auto-backup";
+import { BackupTap, useBackup, useBackupLine } from "@/components/auto-backup";
 import { Icon } from "@/components/icons";
 import { cropTitle } from "@/components/rows";
 import { Cover, TabBar } from "@/components/shell";
-import { hasCloud } from "@/lib/auto-backup";
+import { hasDrive } from "@/lib/auto-backup";
 import { daysBetween, formatDay, today } from "@/lib/dates";
 import { db, lastBackup } from "@/lib/db";
 import { canInstall, install, subscribeInstall } from "@/lib/install";
@@ -26,7 +26,7 @@ export default function Home() {
   }));
   const installable = useSyncExternalStore(subscribeInstall, canInstall, () => false);
 
-  const { account } = useBackup();
+  const { email } = useBackup();
   const backupLine = useBackupLine();
 
   if (!data) return <><Cover title="शेती वही" /><main /><TabBar /></>;
@@ -48,13 +48,14 @@ export default function Home() {
             <button type="button" className="btn" onClick={install}>फोनवर ठेवा</button>
           </div>
         )}
-        {hasCloud && account === null && (
+        {hasDrive && email === null && (
           <div className="note">
-            <p>{crops.length ? "तुमची वही फक्त या फोनवर आहे. एकदा Google ने जोडली की प्रत्येक बदलाचा आपोआप बॅकअप होईल." : "आधी वही वापरली आहे? Google ने जोडा, सगळं परत येईल."}</p>
-            <Link className={crops.length ? "btn" : "btn line"} href="/backup">आपोआप बॅकअप चालू करा</Link>
+            <p>{crops.length ? "तुमची वही फक्त या फोनवर आहे. Google Drive जोडलं तर फोन हरवला तरी नोंदी परत मिळतील." : "आधी वही वापरली आहे? Google Drive जोडा, सगळं परत येईल."}</p>
+            <Link className={crops.length ? "btn" : "btn line"} href="/backup">Google Drive जोडा</Link>
           </div>
         )}
-        {!hasCloud && remind && (
+        <BackupTap />
+        {!hasDrive && remind && (
           <div className="note">
             <p>{unsaved} नोंदींचा बॅकअप झालेला नाही. फोन हरवला तर त्या परत मिळणार नाहीत.</p>
             <Link className="btn" href="/backup">बॅकअप घ्या</Link>

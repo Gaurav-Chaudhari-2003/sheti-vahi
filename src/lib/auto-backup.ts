@@ -1,19 +1,21 @@
 import { db, onLocalChange } from "./db";
-import { connect, syncOnce } from "./sync";
-import type { Account, openCloud } from "./cloud";
+import { driveEmail, driveStore, NeedsPermission } from "./drive";
+import { askPermission, loadGoogle, type Permission } from "./google";
+import { syncOnce } from "./sync";
 
-const config = process.env.NEXT_PUBLIC_FIREBASE_CONFIG;
+const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-/** False until a Firebase project is set up. The app then works as before, with backup files only. */
-export const hasCloud = Boolean(config);
+/** False until a Google client id is set. The app then offers backup files only. */
+export const hasDrive = Boolean(clientId);
 
 export type BackupState = {
-  /** undefined while we are still finding out. */
-  account: Account | null | undefined;
-  phase: "idle" | "busy" | "offline" | "failed";
+  /** The connected account. Null when not connected, undefined before we have looked. */
+  email: string | null | undefined;
+  /** "tap": Google wants one tap before it accepts more changes. */
+  phase: "idle" | "busy" | "offline" | "failed" | "tap";
 };
 
-const START: BackupState = { account: undefined, phase: "idle" };
+const START: BackupState = { email: undefined, phase: "idle" };
 let state = START;
 const listeners = new Set<() => void>();
 export const backupState = () => state;
@@ -27,85 +29,104 @@ function set(change: Partial<BackupState>) {
   listeners.forEach((fn) => fn());
 }
 
-let cloud: ReturnType<typeof openCloud> | null = null;
+const KEY = "sheti-vahi:drive";
+type Saved = { email: string } & Partial<Permission>;
+function readSaved(): Saved | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+const writeSaved = (saved: Saved) => localStorage.setItem(KEY, JSON.stringify(saved));
+
 let running = false;
 let again = false;
 let failures = 0;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
-/** Sends every waiting change now. Called after each change, on opening, and when the network returns. */
+/** Backs up now. Called after each change, on opening, and when the network returns. */
 async function run() {
-  const { account } = state;
-  if (!cloud || !account) return;
+  const saved = readSaved();
+  if (!hasDrive || !saved) return;
   if (running) {
     again = true;
     return;
   }
-  running = true;
   clearTimeout(retry);
+  if (!navigator.onLine) return set({ phase: "offline" });
+  if (!saved.token || (saved.until ?? 0) <= Date.now()) return set({ phase: "tap" });
+
+  running = true;
   set({ phase: "busy" });
   try {
+    const store = driveStore(saved.token);
     do {
       again = false;
-      const rows = cloud.rowsOf(account.uid);
-      // One tab at a time, so two open tabs do not send the same rows.
-      await navigator.locks.request("sheti-vahi-backup", async () => {
-        await connect(db, account.uid);
-        await syncOnce(db, rows);
-      });
+      // One tab at a time, so two open tabs do not make two files.
+      await navigator.locks.request("sheti-vahi-backup", () => syncOnce(db, store));
     } while (again);
     failures = 0;
     set({ phase: "idle" });
   } catch (error) {
-    console.warn("backup will be tried again", error);
-    set({ phase: navigator.onLine ? "failed" : "offline" });
-    retry = setTimeout(run, Math.min(5_000 * 2 ** failures++, 300_000));
+    if (error instanceof NeedsPermission) {
+      writeSaved({ email: saved.email });
+      set({ phase: "tap" });
+    } else {
+      console.warn("backup will be tried again", error);
+      set({ phase: navigator.onLine ? "failed" : "offline" });
+      retry = setTimeout(run, Math.min(5_000 * 2 ** failures++, 300_000));
+    }
   } finally {
     running = false;
   }
 }
 
 export function startAutoBackup() {
-  if (!config) return () => {};
-  const whenSeen = () => document.visibilityState === "visible" && void run();
+  if (!hasDrive) return () => {};
+  const wake = () => {
+    // Ready before the tap: a slow download after it would make Chrome block Google's window.
+    if (navigator.onLine) loadGoogle().catch(() => {});
+    void run();
+  };
+  const whenSeen = () => document.visibilityState === "visible" && wake();
   const stopListening = onLocalChange(() => void run());
-  window.addEventListener("online", run);
+  window.addEventListener("online", wake);
+  window.addEventListener("offline", run);
   document.addEventListener("visibilitychange", whenSeen);
-  let stopWatching = () => {};
-  let stopped = false;
-  import("./cloud")
-    .then(({ openCloud }) => {
-      if (stopped) return;
-      cloud ??= openCloud(JSON.parse(config), process.env.NEXT_PUBLIC_FIREBASE_EMULATOR === "1");
-      stopWatching = cloud.watch((account) => {
-        set({ account, phase: "idle" });
-        void run();
-      });
-    })
-    .catch(console.error);
+  set({ email: readSaved()?.email ?? null });
+  wake();
   return () => {
-    stopped = true;
-    stopWatching();
     stopListening();
     clearTimeout(retry);
-    window.removeEventListener("online", run);
+    window.removeEventListener("online", wake);
+    window.removeEventListener("offline", run);
     document.removeEventListener("visibilitychange", whenSeen);
   };
 }
 
-export type SignInResult = "ok" | "closed" | "failed";
+export type ConnectResult = "ok" | "closed" | "refused" | "failed";
 
-export async function signIn(): Promise<SignInResult> {
-  if (!cloud) return "failed";
+/** First connection, and the one tap that renews it. Call straight from a tap. */
+export async function connectDrive(): Promise<ConnectResult> {
+  if (!clientId) return "failed";
   try {
-    await cloud.signIn();
+    const given = await askPermission(clientId, readSaved()?.email);
+    if (typeof given === "string") return given;
+    const email = await driveEmail(given.token);
+    writeSaved({ email, ...given });
+    set({ email });
+    void run();
     return "ok";
   } catch (error) {
-    const code = (error as { code?: string }).code ?? "";
-    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "closed";
     console.error(error);
     return "failed";
   }
 }
 
-export const signOut = () => cloud?.signOut();
+/** Stops backing up. The files already in Drive and the ledger on this phone both stay. */
+export function disconnectDrive() {
+  clearTimeout(retry);
+  localStorage.removeItem(KEY);
+  set({ email: null, phase: "idle" });
+}

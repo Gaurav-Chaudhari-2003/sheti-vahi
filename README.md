@@ -14,10 +14,10 @@ A farm expense diary for the phone, in Marathi. For every crop it records what w
 - **Totals:** a running total per crop, spend per kind, and cost per acre.
 - **Sales:** quantity × rate, or just the amount. Shows profit or loss.
 - **Search:** by name, reason, remark or date, across all crops.
-- **Automatic backup:** connect a Google account once. After that every change is sent by itself, waits while there is no network, and comes back on a new phone. Several phones on one account stay in step.
+- **Google Drive backup:** connect once and changes are saved to a file in the person's own Drive. They wait while there is no network, and come back on a new phone. Two phones on one account stay in step. Google asks for a fresh permission about once an hour of use, which is one tap.
 - **Backup file:** share or save one file, restore it on another phone, or export a crop for Excel.
 
-It works without a network and without an account. Records stay on the phone unless automatic backup is turned on; then they are also kept in the project's Firebase database, where each account can reach only its own. There is no tracking.
+It works without a network and without an account. Records stay on the phone, and in the person's own Google Drive if they connect it. There is no server and no tracking.
 
 ## Run it
 
@@ -36,8 +36,7 @@ npm start          # serves out/ to try the real, offline-capable app
 npm run lint
 npm run typecheck
 npm test           # calculations, dates, backup
-npm run build && npm run test:e2e   # the built app in Chrome, including offline
-npm run test:cloud                  # automatic backup on the Firebase emulators; needs Java 21 (see ci.yml for the build settings)
+npm run build:test && npm run test:e2e   # the built app in Chrome, including offline
 ```
 
 ## How it is built
@@ -46,9 +45,9 @@ Next.js static export, React, TypeScript, and IndexedDB through Dexie. `scripts/
 
 Every push to `main` that passes the checks goes live on GitHub Pages, built with `NEXT_PUBLIC_BASE_PATH=/sheti-vahi`.
 
-### Automatic backup
+### Google Drive backup
 
-It is offered only when `NEXT_PUBLIC_FIREBASE_CONFIG` holds a Firebase web app's settings as JSON. The live site reads them from the `FIREBASE_CONFIG` repository variable. The project needs Google sign-in, the site's domain in the authorized domains, and a Firestore database with [firestore.rules](firestore.rules).
+It is offered only when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set. The live site reads it from the `GOOGLE_CLIENT_ID` repository variable. It is the id of a "Web application" OAuth client in a Google Cloud project that has the Drive API enabled, with the site's address as an authorized JavaScript origin. The app asks only for the `drive.file` scope: files it made itself.
 
 ## Next
 

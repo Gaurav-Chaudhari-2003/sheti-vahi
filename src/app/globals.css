@@ -129,6 +129,8 @@ main { flex: 1; display: flex; flex-direction: column; }
 .row-body p { font-size: 0.95rem; color: var(--ink-soft); line-height: 1.4; }
 .row-cost { padding: 12px var(--gutter) 12px 4px; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+.tap:not(:empty) { padding: 12px var(--gutter); border-bottom: 1px solid var(--rule); }
+
 .empty { padding: 44px 28px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .empty h2 { font-size: 1.4rem; }
 .empty p { color: var(--ink-soft); max-width: 34ch; }

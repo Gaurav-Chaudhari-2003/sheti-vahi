@@ -1,25 +1,23 @@
 import Dexie, { type EntityTable } from "dexie";
-import { rowsToRestore, type Data } from "./backup";
+import { rowsToRestore, type Data, type Gone, type Snapshot } from "./backup";
 import type { Crop, Entry, Sale } from "./types";
 
-export type TableName = "crops" | "entries" | "sales";
+export type TableName = keyof Data;
 export const TABLES: TableName[] = ["crops", "entries", "sales"];
-
-/** A change the cloud has not received yet. When the row itself is gone, it was deleted. */
-export type Pending = { id: string; table: TableName; updatedAt: number };
 
 export type LedgerDb = Dexie & {
   crops: EntityTable<Crop, "id">;
   entries: EntityTable<Entry, "id">;
   sales: EntityTable<Sale, "id">;
-  outbox: EntityTable<Pending, "id">;
+  /** What was deleted, so another phone does not bring it back. */
+  deleted: EntityTable<Gone, "id">;
   meta: EntityTable<{ key: string; value: number | string }, "key">;
 };
 
 export function createDb(name: string): LedgerDb {
   const made = new Dexie(name) as LedgerDb;
   made.version(1).stores({ crops: "id", entries: "id, cropId, date", sales: "id, cropId", meta: "key" });
-  made.version(2).stores({ outbox: "id" });
+  made.version(2).stores({ deleted: "id" });
   return made;
 }
 
@@ -31,7 +29,26 @@ export function onLocalChange(fn: () => void) {
   listeners.add(fn);
   return () => void listeners.delete(fn);
 }
-const changed = () => listeners.forEach((fn) => fn());
+
+export const readMeta = async (on: LedgerDb, key: string) => (await on.meta.get(key))?.value;
+
+/** Changes made on this phone so far, and how many of them the backup has. */
+export const CHANGES = "changes";
+export const CHANGES_SENT = "changesSent";
+export async function waitingChanges(on = db): Promise<number> {
+  return Number((await readMeta(on, CHANGES)) ?? 0) - Number((await readMeta(on, CHANGES_SENT)) ?? 0);
+}
+
+/** Every change goes through here: the write and its count succeed or fail together. */
+async function change<T>(on: LedgerDb, write: () => Promise<T>): Promise<T> {
+  const done = await on.transaction("rw", on.tables, async () => {
+    const value = await write();
+    await on.meta.put({ key: CHANGES, value: Number((await readMeta(on, CHANGES)) ?? 0) + 1 });
+    return value;
+  });
+  listeners.forEach((fn) => fn());
+  return done;
+}
 
 export const newId = () => crypto.randomUUID();
 
@@ -43,42 +60,36 @@ export function stamp(old?: { id: string; createdAt: number }) {
 
 type RowOf = { crops: Crop; entries: Entry; sales: Sale };
 
-/** The row and its place in the outbox are written together, so no change can miss the backup. */
-export async function saveRow<T extends TableName>(table: T, row: RowOf[T], on = db) {
-  await on.transaction("rw", on.table(table), on.outbox, async () => {
-    await on.table(table).put(row);
-    await on.outbox.put({ id: row.id, table, updatedAt: row.updatedAt });
-  });
-  changed();
+export function saveRow<T extends TableName>(table: T, row: RowOf[T], on = db) {
+  return change(on, () => on.table(table).put(row));
 }
 
-export async function deleteRow(table: TableName, id: string, on = db) {
-  await on.transaction("rw", on.table(table), on.outbox, async () => {
+export function deleteRow(table: TableName, id: string, on = db) {
+  return change(on, async () => {
     await on.table(table).delete(id);
-    await on.outbox.put({ id, table, updatedAt: Date.now() });
+    await on.deleted.put({ id, table, updatedAt: Date.now() });
   });
-  changed();
 }
 
-export async function deleteCrop(id: string, on = db) {
-  await on.transaction("rw", on.crops, on.entries, on.sales, on.outbox, async () => {
+export function deleteCrop(id: string, on = db) {
+  return change(on, async () => {
     const updatedAt = Date.now();
     for (const table of ["entries", "sales"] as const) {
-      const ids = await on[table].where("cropId").equals(id).primaryKeys();
+      const ids: string[] = await on[table].where("cropId").equals(id).primaryKeys();
       await on.table(table).bulkDelete(ids);
-      await on.outbox.bulkPut(ids.map((rowId) => ({ id: rowId, table, updatedAt })));
+      await on.deleted.bulkPut(ids.map((rowId) => ({ id: rowId, table, updatedAt })));
     }
     await on.crops.delete(id);
-    await on.outbox.put({ id, table: "crops", updatedAt });
+    await on.deleted.put({ id, table: "crops", updatedAt });
   });
-  changed();
 }
 
-export async function readAll(on = db): Promise<Data> {
-  return on.transaction("r", on.crops, on.entries, on.sales, async () => ({
+export async function readAll(on = db): Promise<Snapshot> {
+  return on.transaction("r", on.tables, async () => ({
     crops: await on.crops.toArray(),
     entries: await on.entries.toArray(),
     sales: await on.sales.toArray(),
+    deleted: await on.deleted.toArray(),
   }));
 }
 
@@ -86,25 +97,23 @@ export async function readAll(on = db): Promise<Data> {
  * Adds what is missing or newer. Nothing on this phone is removed. Returns rows written.
  * They count as changed now: the person asked for them, so they win over an older delete.
  */
-export async function restore(backup: Data, on = db): Promise<number> {
-  const count = await on.transaction("rw", on.crops, on.entries, on.sales, on.outbox, async () => {
+export function restore(backup: Data, on = db): Promise<number> {
+  return change(on, async () => {
     const updatedAt = Date.now();
     let written = 0;
     for (const table of TABLES) {
       const rows = rowsToRestore<{ id: string; updatedAt: number }>(await on.table(table).toArray(), backup[table]);
       await on.table(table).bulkPut(rows.map((row) => ({ ...row, updatedAt })));
-      await on.outbox.bulkPut(rows.map(({ id }) => ({ id, table, updatedAt })));
+      await on.deleted.bulkDelete(rows.map((row) => row.id));
       written += rows.length;
     }
     return written;
   });
-  changed();
-  return count;
 }
 
 const LAST_BACKUP = "lastBackup";
 export const markBackedUp = (on = db) => on.meta.put({ key: LAST_BACKUP, value: Date.now() });
-export const lastBackup = async (on = db) => Number((await on.meta.get(LAST_BACKUP))?.value ?? 0) || null;
+export const lastBackup = async (on = db) => Number((await readMeta(on, LAST_BACKUP)) ?? 0) || null;
 
 /** Asks the browser not to clear this data when the phone runs low on space. */
 export function keepData() {

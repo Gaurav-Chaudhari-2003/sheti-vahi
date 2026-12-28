@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
+import { BackupTap } from "@/components/auto-backup";
 import { Icon } from "@/components/icons";
 import { cropTitle, EntryRow } from "@/components/rows";
 import { Cover, CropTabs, NotFound } from "@/components/shell";
@@ -35,6 +36,7 @@ function CropPage({ id }: Query) {
         action={<Link className="icon-btn" href={`/navin-pik?id=${crop.id}`} aria-label="पीक बदला"><Icon name="edit" /></Link>} />
       <CropTabs id={crop.id} on="pik" />
       <main className="page">
+        <div className="tap"><BackupTap /></div>
         {entries.length === 0 ? (
           <div className="empty">
             <h2>वही अजून कोरी आहे</h2>

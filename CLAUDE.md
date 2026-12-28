@@ -13,9 +13,10 @@ Marathi expense diary for a farmer who will use it on a phone, in the field, oft
 - **Days:** planting day is 0 and shown as "लागवड". Ten days later is 10. Work before planting is negative.
 - **Never store hidden form fields** (see `src/lib/entry-form.ts`).
 - **Restore from a file only adds or updates**, and counts as a change made now, so it wins over an older delete.
-- **Automatic backup** (`src/lib/sync.ts`): every write goes through `saveRow`, `deleteRow`, `deleteCrop` or `restore` in `db.ts`, which queue it in `outbox` in the same transaction. Never write to the tables directly from a page, or the change is not backed up.
-- **Per row, the latest `updatedAt` wins** across phones. Deleted rows stay in the cloud with `data: null`; `firestore.rules` refuses an older change.
-- Firebase must stay on the free Spark plan: no card, so no surprise bill.
+- **Drive backup** (`src/lib/sync.ts`): every write goes through `saveRow`, `deleteRow`, `deleteCrop` or `restore` in `db.ts`, which count the change in the same transaction. Never write to the tables directly from a page, or the change is not backed up.
+- **Each phone writes only its own Drive file** and reads the others', so phones cannot overwrite each other. Per row, the latest `updatedAt` wins. Deletes are remembered in `deleted`.
+- **No server and no Firebase.** Without a server Google's permission lasts about an hour, so one tap renews it. This was chosen knowingly over a paid or hosted service.
+- **Ask Gaurav before adding any outside service,** with its cost.
 - No farming advice in the app: lists hold names, not doses.
 
 ## Live
@@ -32,4 +33,4 @@ Separate plots, sale by weight or amount, and labour by head or amount are all s
 
 ## Commands
 
-`npm run lint`, `npm run typecheck`, `npm test`, then `npm run build && npm run test:e2e`.
+`npm run lint`, `npm run typecheck`, `npm test`, then `npm run build:test && npm run test:e2e`.
