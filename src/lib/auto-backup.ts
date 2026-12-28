@@ -85,8 +85,6 @@ async function run() {
 export function startAutoBackup() {
   if (!hasDrive) return () => {};
   const wake = () => {
-    // Ready before the tap: a slow download after it would make Chrome block Google's window.
-    if (navigator.onLine) loadGoogle().catch(() => {});
     void run();
   };
   const whenSeen = () => document.visibilityState === "visible" && wake();
@@ -106,6 +104,11 @@ export function startAutoBackup() {
 }
 
 export type ConnectResult = "ok" | "closed" | "refused" | "failed";
+
+/** Call when the button appears: a slow download after the tap would make Chrome block Google's window. */
+export function prepareConnect() {
+  if (hasDrive && navigator.onLine) loadGoogle().catch(() => {});
+}
 
 /** First connection, and the one tap that renews it. Call straight from a tap. */
 export async function connectDrive(): Promise<ConnectResult> {

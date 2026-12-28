@@ -1,6 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
+import Link from "next/link";
 import { useState, type ChangeEvent } from "react";
 import { AutoBackup } from "@/components/auto-backup";
 import { cropTitle } from "@/components/rows";
@@ -93,6 +94,7 @@ export default function BackupPage() {
             ))}
           </section>
         )}
+        <Link className="quiet" href="/privacy">प्रायव्हसी पॉलिसी</Link>
       </main>
       <TabBar />
     </>

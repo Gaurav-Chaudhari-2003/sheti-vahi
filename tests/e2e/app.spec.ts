@@ -94,7 +94,7 @@ test("works with the network off, from a cold start", async ({ page, context }) 
   // Closing and reopening while still offline: every page loads and the data is there.
   await page.close();
   const again = await context.newPage();
-  for (const path of ["/pik?id=x", "/nond", "/hishob", "/vikri", "/navin-pik", "/shodh", "/backup", "/"]) {
+  for (const path of ["/pik?id=x", "/nond", "/hishob", "/vikri", "/navin-pik", "/shodh", "/backup", "/privacy", "/"]) {
     await again.goto(path);
     await expect(again.getByRole("heading", { level: 1 })).toBeVisible();
   }

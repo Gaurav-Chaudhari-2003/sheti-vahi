@@ -1,9 +1,9 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  backupState, backupStateOnServer, connectDrive, disconnectDrive, subscribeBackup, type ConnectResult,
+  backupState, backupStateOnServer, connectDrive, disconnectDrive, prepareConnect, subscribeBackup, type ConnectResult,
 } from "@/lib/auto-backup";
 import { waitingChanges } from "@/lib/db";
 import { formatNumber } from "@/lib/numbers";
@@ -30,6 +30,11 @@ const PROBLEMS: Record<Exclude<ConnectResult, "ok" | "closed">, string> = {
 
 function ConnectButton({ children }: { children: string }) {
   const [problem, setProblem] = useState("");
+  useEffect(() => {
+    prepareConnect();
+    window.addEventListener("online", prepareConnect);
+    return () => window.removeEventListener("online", prepareConnect);
+  }, []);
   const connect = async () => {
     setProblem("");
     if (!navigator.onLine) return setProblem("यासाठी इंटरनेट लागेल. इंटरनेट आल्यावर पुन्हा दाबा.");

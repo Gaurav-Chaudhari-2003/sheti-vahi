@@ -165,6 +165,10 @@ h2.label { font-size: 1.2rem; }
 
 .note { background: #fff4d1; border: 1px solid var(--marigold); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 
+.quiet { align-self: center; padding: 10px; color: var(--ink-soft); }
+.prose section { display: grid; gap: 10px; }
+.prose h2 { font-size: 1.2rem; margin-top: 8px; }
+
 /* Accounts */
 .sums { display: grid; gap: 8px; }
 .sum { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 1.1rem; }
