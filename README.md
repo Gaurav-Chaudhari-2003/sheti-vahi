@@ -4,6 +4,8 @@ A farm expense diary for the phone, in Marathi. For every crop it records what w
 
 शेतकऱ्यासाठी खर्चाची वही: कोणत्या पिकाला, कोणत्या दिवशी, काय दिलं, कशासाठी दिलं आणि किती खर्च आला.
 
+**Open the app:** https://gaurav-chaudhari-2003.github.io/sheti-vahi/
+
 ## What it does
 
 - **Crops:** add any crop with its planting date. The app counts the days.
@@ -40,7 +42,7 @@ npm run build && npm run test:e2e   # the built app in Chrome, including offline
 
 Next.js static export, React, TypeScript, and IndexedDB through Dexie. `scripts/build-sw.mjs` lists every built file so the service worker can store the whole app on the phone.
 
-To host it under a sub-path, build with `NEXT_PUBLIC_BASE_PATH=/sub-path`.
+Every push to `main` that passes the checks goes live on GitHub Pages, built with `NEXT_PUBLIC_BASE_PATH=/sheti-vahi`.
 
 ## Next
 

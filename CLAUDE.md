@@ -15,6 +15,10 @@ Marathi expense diary for a farmer who will use it on a phone, in the field, oft
 - **Restore only adds or updates.** It never deletes what is on the phone.
 - No farming advice in the app: lists hold names, not doses.
 
+## Live
+
+https://gaurav-chaudhari-2003.github.io/sheti-vahi/ is deployed by CI from `main`. Do not change this address, the repo name or the IndexedDB name once the farmer has started: their records would stay behind at the old one.
+
 ## Privacy
 
 This repo is public. Never commit call recordings, transcripts, real farm records, or names of people involved.
