@@ -12,7 +12,10 @@ Marathi expense diary for a farmer who will use it on a phone, in the field, oft
 - **Suggestions come from past entries**, not a separate list. Deleting the last use of a name removes it.
 - **Days:** planting day is 0 and shown as "लागवड". Ten days later is 10. Work before planting is negative.
 - **Never store hidden form fields** (see `src/lib/entry-form.ts`).
-- **Restore only adds or updates.** It never deletes what is on the phone.
+- **Restore from a file only adds or updates**, and counts as a change made now, so it wins over an older delete.
+- **Automatic backup** (`src/lib/sync.ts`): every write goes through `saveRow`, `deleteRow`, `deleteCrop` or `restore` in `db.ts`, which queue it in `outbox` in the same transaction. Never write to the tables directly from a page, or the change is not backed up.
+- **Per row, the latest `updatedAt` wins** across phones. Deleted rows stay in the cloud with `data: null`; `firestore.rules` refuses an older change.
+- Firebase must stay on the free Spark plan: no card, so no surprise bill.
 - No farming advice in the app: lists hold names, not doses.
 
 ## Live
@@ -25,7 +28,7 @@ This repo is public. Never commit call recordings, transcripts, real farm record
 
 ## Not confirmed with the farmer yet
 
-Separate plots, sale by weight or amount, and labour by head or amount are all supported both ways. Still open: whether several family members need to share one ledger.
+Separate plots, sale by weight or amount, and labour by head or amount are all supported both ways. Family members can share a ledger by using the same Google account; whether they need separate accounts is still open.
 
 ## Commands
 

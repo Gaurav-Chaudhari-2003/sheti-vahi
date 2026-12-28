@@ -7,7 +7,7 @@ import { cropTitle } from "@/components/rows";
 import { Cover, DeleteButton, NotFound, useLeave } from "@/components/shell";
 import { withQuery, type Query } from "@/components/with-query";
 import { dayHint, isDay, today } from "@/lib/dates";
-import { db, keepData, stamp } from "@/lib/db";
+import { db, deleteRow, keepData, saveRow, stamp } from "@/lib/db";
 import { product, suggestions } from "@/lib/ledger";
 import { SALE_ITEMS, SALE_UNITS } from "@/lib/lists";
 import { formatMoney, parseNumber } from "@/lib/numbers";
@@ -53,7 +53,7 @@ function SaleForm({ crop, sale, names }: { crop: Crop; sale?: Sale; names: strin
     setTried(true);
     if (Object.values(errors).some(Boolean)) return;
     const quantity = parseNumber(qty);
-    await db.sales.put({
+    await saveRow("sales", {
       ...stamp(sale), cropId: crop.id, date, item: item.trim() || "माल", qty: quantity,
       unit: quantity === null ? "" : unit, rate: parseNumber(rate), amount: total, remark: remark.trim(),
     });
@@ -77,7 +77,7 @@ function SaleForm({ crop, sale, names }: { crop: Crop; sale?: Sale; names: strin
         <NoteField label="रिमार्क" value={remark} onChange={setRemark} />
         {sale && (
           <DeleteButton label="विक्री काढून टाका" warning="ही विक्री कायमची जाईल."
-            onDelete={async () => { await db.sales.delete(sale.id); leave(); }} />
+            onDelete={async () => { await deleteRow("sales", sale.id); leave(); }} />
         )}
       </main>
       <div className="dock">

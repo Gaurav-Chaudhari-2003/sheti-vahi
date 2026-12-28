@@ -11,6 +11,8 @@ export function makeBackup(data: Data, now = new Date()): Backup {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+/** Ids also name documents in the cloud, so only plain ones are accepted. */
+const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{1,64}$/.test(v);
 const positive = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 
 function stamps(o: Record<string, unknown>) {
@@ -19,7 +21,7 @@ function stamps(o: Record<string, unknown>) {
 }
 
 function readCrop(o: unknown): Crop | null {
-  if (!isObject(o) || !str(o.id) || !str(o.name) || !isDay(o.plantedOn)) return null;
+  if (!isObject(o) || !isId(o.id) || !str(o.name) || !isDay(o.plantedOn)) return null;
   return {
     id: str(o.id), name: str(o.name), plot: str(o.plot), plantedOn: o.plantedOn,
     acres: positive(o.acres), plants: positive(o.plants),
@@ -33,7 +35,7 @@ function readExtra(o: unknown): ExtraBox | null {
 }
 
 function readEntry(o: unknown): Entry | null {
-  if (!isObject(o) || !str(o.id) || !str(o.cropId) || !isDay(o.date) || !str(o.kind)) return null;
+  if (!isObject(o) || !isId(o.id) || !isId(o.cropId) || !isDay(o.date) || !str(o.kind)) return null;
   const cost = positive(o.cost);
   if (cost === null) return null;
   const extras = Array.isArray(o.extras) ? o.extras.map(readExtra) : [];
@@ -47,13 +49,20 @@ function readEntry(o: unknown): Entry | null {
 }
 
 function readSale(o: unknown): Sale | null {
-  if (!isObject(o) || !str(o.id) || !str(o.cropId) || !isDay(o.date)) return null;
+  if (!isObject(o) || !isId(o.id) || !isId(o.cropId) || !isDay(o.date)) return null;
   const amount = positive(o.amount);
   if (amount === null) return null;
   return {
     id: str(o.id), cropId: str(o.cropId), date: o.date, item: str(o.item), qty: positive(o.qty),
     unit: str(o.unit), rate: positive(o.rate), amount, remark: str(o.remark), ...stamps(o),
   };
+}
+
+const readers = { crops: readCrop, entries: readEntry, sales: readSale };
+
+/** Checks one row that came from outside this phone. Null when it is damaged. */
+export function readRow(table: keyof Data, row: unknown): Crop | Entry | Sale | null {
+  return readers[table](row);
 }
 
 /** Reads a backup file. Null when it is not ours or any row is damaged: never a partial read. */

@@ -9,11 +9,13 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:cloud": "CLOUD=1 npx --yes firebase-tools@16.0.1 emulators:exec --project demo-sheti-vahi --only auth,firestore 'vitest run && playwright test'"
   },
   "dependencies": {
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "firebase": "^13.5.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -25,6 +27,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

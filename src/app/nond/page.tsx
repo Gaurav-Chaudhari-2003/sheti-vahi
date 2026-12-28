@@ -8,7 +8,7 @@ import { cropTitle } from "@/components/rows";
 import { Cover, DeleteButton, NotFound, useLeave } from "@/components/shell";
 import { withQuery, type Query } from "@/components/with-query";
 import { dayHint, isDay, today } from "@/lib/dates";
-import { db, keepData, newId, stamp } from "@/lib/db";
+import { db, deleteRow, keepData, newId, saveRow, stamp } from "@/lib/db";
 import { emptyForm, formCost, formErrors, formTotal, fromForm, isLabour, isMaterial, toForm, type EntryForm } from "@/lib/entry-form";
 import { dosePerPlant, suggestions } from "@/lib/ledger";
 import { ITEMS, KINDS, REASONS, UNITS } from "@/lib/lists";
@@ -78,7 +78,7 @@ function EntryEditor({ crop, entry, all }: { crop: Crop; entry?: Entry; all: Ent
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
       return;
     }
-    await db.entries.put({
+    await saveRow("entries", {
       ...fromForm(form), ...stamp(entry), cropId: crop.id,
     });
     if (!entry) localStorage.removeItem(draftKey(crop.id));
@@ -150,7 +150,7 @@ function EntryEditor({ crop, entry, all }: { crop: Crop; entry?: Entry; all: Ent
 
         {entry && (
           <DeleteButton label="नोंद काढून टाका" warning="ही नोंद कायमची जाईल."
-            onDelete={async () => { await db.entries.delete(entry.id); leave(); }} />
+            onDelete={async () => { await deleteRow("entries", entry.id); leave(); }} />
         )}
       </main>
       <div className="dock">

@@ -3,9 +3,11 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { useBackup, useBackupLine } from "@/components/auto-backup";
 import { Icon } from "@/components/icons";
 import { cropTitle } from "@/components/rows";
 import { Cover, TabBar } from "@/components/shell";
+import { hasCloud } from "@/lib/auto-backup";
 import { daysBetween, formatDay, today } from "@/lib/dates";
 import { db, lastBackup } from "@/lib/db";
 import { canInstall, install, subscribeInstall } from "@/lib/install";
@@ -24,6 +26,9 @@ export default function Home() {
   }));
   const installable = useSyncExternalStore(subscribeInstall, canInstall, () => false);
 
+  const { account } = useBackup();
+  const backupLine = useBackupLine();
+
   if (!data) return <><Cover title="शेती वही" /><main /><TabBar /></>;
 
   const { crops, entries, backedUpAt, now } = data;
@@ -35,7 +40,7 @@ export default function Home() {
 
   return (
     <>
-      <Cover title="शेती वही" sub={crops.length ? undefined : "पिकाचा खर्च, दिवस आणि हिशोब"} />
+      <Cover title="शेती वही" sub={backupLine ?? (crops.length ? undefined : "पिकाचा खर्च, दिवस आणि हिशोब")} />
       <main className="pad">
         {installable && (
           <div className="note">
@@ -43,7 +48,13 @@ export default function Home() {
             <button type="button" className="btn" onClick={install}>फोनवर ठेवा</button>
           </div>
         )}
-        {remind && (
+        {hasCloud && account === null && (
+          <div className="note">
+            <p>{crops.length ? "तुमची वही फक्त या फोनवर आहे. एकदा Google ने जोडली की प्रत्येक बदलाचा आपोआप बॅकअप होईल." : "आधी वही वापरली आहे? Google ने जोडा, सगळं परत येईल."}</p>
+            <Link className={crops.length ? "btn" : "btn line"} href="/backup">आपोआप बॅकअप चालू करा</Link>
+          </div>
+        )}
+        {!hasCloud && remind && (
           <div className="note">
             <p>{unsaved} नोंदींचा बॅकअप झालेला नाही. फोन हरवला तर त्या परत मिळणार नाहीत.</p>
             <Link className="btn" href="/backup">बॅकअप घ्या</Link>

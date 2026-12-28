@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each person reads and writes only their own ledger. Everything else is closed.
+    match /accounts/{uid}/rows/{id} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function sound() {
+        let row = request.resource.data;
+        return row.keys().hasOnly(['table', 'updatedAt', 'data', 'savedAt'])
+          && row.keys().hasAll(['table', 'updatedAt', 'data', 'savedAt'])
+          && row.table in ['crops', 'entries', 'sales']
+          && row.updatedAt is number
+          && (row.data == null || row.data is map)
+          && row.savedAt == request.time
+          && id.matches('[A-Za-z0-9-]{1,64}');
+      }
+      allow read: if mine();
+      allow create: if mine() && sound();
+      // An older change never replaces a newer one. A deleted row stays, marked with data == null.
+      allow update: if mine() && sound() && request.resource.data.updatedAt >= resource.data.updatedAt;
+    }
+  }
+}

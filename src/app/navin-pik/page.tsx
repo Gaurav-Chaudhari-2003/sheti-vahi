@@ -7,7 +7,7 @@ import { DayField, NumberField, SuggestField, TextField } from "@/components/fie
 import { Cover, DeleteButton, NotFound, useLeave } from "@/components/shell";
 import { withQuery, type Query } from "@/components/with-query";
 import { formatDay, isDay, today } from "@/lib/dates";
-import { db, deleteCrop, keepData, stamp } from "@/lib/db";
+import { db, deleteCrop, keepData, saveRow, stamp } from "@/lib/db";
 import { suggestions } from "@/lib/ledger";
 import { CROPS } from "@/lib/lists";
 import { parseNumber } from "@/lib/numbers";
@@ -46,7 +46,7 @@ function CropForm({ crop, names, entryCount }: { crop?: Crop; names: string[]; e
       ...stamp(crop), name: name.trim(), plot: plot.trim(), plantedOn,
       acres: parseNumber(acres), plants: parseNumber(plants), endedOn,
     };
-    await db.crops.put(row);
+    await saveRow("crops", row);
     keepData();
     return row.id;
   };

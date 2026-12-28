@@ -47,9 +47,37 @@ jobs:
           name: test-results
           path: test-results
 
+  # Automatic backup against Firebase's own emulators: real sign-in flow and real access rules.
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_FIREBASE_EMULATOR: "1"
+          NEXT_PUBLIC_FIREBASE_CONFIG: '{"projectId":"demo-sheti-vahi","apiKey":"demo","authDomain":"localhost"}'
+      - run: npm run test:cloud
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: cloud-test-results
+          path: |
+            test-results
+            *-debug.log
+
   # Goes live only when every check above has passed.
   deploy:
-    needs: [code, app]
+    needs: [code, app, cloud]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -70,6 +98,8 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /sheti-vahi
+          # The web app's public settings. Empty means automatic backup is not offered.
+          NEXT_PUBLIC_FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: out
